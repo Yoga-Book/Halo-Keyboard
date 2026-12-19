@@ -69,6 +69,54 @@ input device with the packaged databases. Test keyboard keys, touchpad,
 haptics, pen directions in landscape and portrait, display touch, and
 pen/keyboard mode switching.
 
+## Install on Fedora (unofficial, from the release `.deb`)
+
+The package is built for Debian and Ubuntu. On Fedora the released `.deb` can
+be unpacked and installed by hand. Tested on a YB1-X91F with Fedora 45 and the
+`1.0.0-9` release. The Debian maintainer scripts are not used, because they
+rely on `deb-systemd-helper`, which Fedora does not provide.
+
+```bash
+mkdir -p /tmp/halo-deb/root && cd /tmp/halo-deb
+B=https://github.com/Yoga-Book/Halo-Keyboard/releases/download/v1.0.0-9
+curl -fLO $B/halo-keyboard_1.0.0-9_amd64.deb && curl -fLO $B/SHA256SUMS
+sha256sum -c SHA256SUMS
+ar x halo-keyboard_1.0.0-9_amd64.deb
+tar -xf data.tar.zst -C root
+cd root
+sudo install -D -m 0755 usr/sbin/halo-keyboard-handler /usr/sbin/halo-keyboard-handler
+sudo install -D -m 0755 usr/libexec/halo-keyboard/ensure-backlight-minimum /usr/libexec/halo-keyboard/ensure-backlight-minimum
+sudo install -D -m 0644 usr/lib/systemd/system/halo-keyboard.service /usr/lib/systemd/system/halo-keyboard.service
+sudo install -D -m 0644 usr/lib/systemd/system/halo-keyboard-backlight.service /usr/lib/systemd/system/halo-keyboard-backlight.service
+sudo install -D -m 0644 usr/lib/udev/rules.d/60-halo-keyboard.rules /usr/lib/udev/rules.d/60-halo-keyboard.rules
+sudo install -D -m 0644 usr/lib/udev/hwdb.d/61-halo-keyboard.hwdb /usr/lib/udev/hwdb.d/61-halo-keyboard.hwdb
+sudo install -D -m 0644 usr/share/libwacom/wacom-yoga-book.tablet /usr/share/libwacom/wacom-yoga-book.tablet
+sudo mkdir -p /etc/halo-keyboard/layouts
+sudo install -m 0644 etc/halo-keyboard/*.csv /etc/halo-keyboard/
+sudo install -m 0644 etc/halo-keyboard/layouts/* /etc/halo-keyboard/layouts/
+sudo ln -sfn layouts/YB1-X9x-pc105.csv /etc/halo-keyboard/layout.csv
+sudo restorecon -R /usr/sbin/halo-keyboard-handler /usr/libexec/halo-keyboard \
+  /usr/lib/systemd/system/halo-keyboard*.service /usr/lib/udev /usr/share/libwacom \
+  /etc/halo-keyboard
+sudo systemd-hwdb update
+sudo udevadm control --reload-rules
+sudo systemctl daemon-reload
+sudo systemctl enable --now halo-keyboard-backlight.service
+sudo udevadm trigger --subsystem-match=input --action=change
+```
+
+`halo-keyboard.service` is started by the udev rule when the keyboard half is
+active, so only the backlight service is enabled by hand. Use
+`YB1-X9x-pc104.csv` instead for an ANSI keyboard (see "Configuration"). The
+`ExecStartPre` `udevadm settle` of `halo-keyboard.service` may log
+"Permission denied" because of the service sandbox; it is optional and
+harmless. Haptics need a kernel with the DRV2604 driver and are not available
+on the stock Fedora kernel. Reboot, or switch between pen and keyboard mode, to
+check typing and the pen.
+
+To remove the installation, delete the files listed above and run
+`sudo systemd-hwdb update && sudo udevadm control --reload-rules`.
+
 ## Configuration
 
 Configuration is stored in `/etc/halo-keyboard/`:
